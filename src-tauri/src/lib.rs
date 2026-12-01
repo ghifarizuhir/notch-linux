@@ -2,6 +2,7 @@ mod chat;
 mod commands;
 mod config;
 mod db;
+mod desktop;
 mod links;
 mod messages;
 mod models;
@@ -23,6 +24,7 @@ pub fn run() {
     tauri::Builder::default()
         .plugin(tauri_plugin_opener::init())
         .plugin(tauri_plugin_notification::init())
+        .plugin(tauri_plugin_autostart::Builder::new().build())
         .invoke_handler(tauri::generate_handler![
             commands::window::set_expanded,
             commands::config::get_public_config,
@@ -30,6 +32,7 @@ pub fn run() {
             commands::config::clear_api_key,
             commands::config::save_model,
             commands::config::set_last_tab,
+            commands::config::set_launch_at_login,
             commands::todos::list_todos,
             commands::todos::add_todo,
             commands::todos::set_todo_done,
@@ -53,22 +56,60 @@ pub fn run() {
                 .expect("failed to load the Notch config and database");
             app.manage(state);
             window::init_window(app.handle()).expect("failed to initialize the notch window");
+            desktop::apply_autostart(app.handle());
+            desktop::register_shortcut(app.handle());
+            if let Err(error) = desktop::setup_tray(app.handle()) {
+                eprintln!("notch: could not create the tray icon: {error}");
+            }
+            desktop::warn_if_wayland(app.handle());
             reminders::spawn_scheduler(app.handle().clone());
 
             let handle = app.handle().clone();
             if let Some(notch) = app.get_webview_window("notch") {
-                notch.on_window_event(move |event| {
-                    if let tauri::WindowEvent::Focused(false) = event {
-                        if handle
-                            .state::<state::AppState>()
-                            .expanded
-                            .load(Ordering::SeqCst)
-                        {
-                            if let Err(error) = window::set_expanded(&handle, false) {
-                                eprintln!("notch: failed to collapse on focus loss: {error}");
-                            }
+                notch.on_window_event(move |event| match event {
+                    tauri::WindowEvent::Focused(focused) => {
+                        if *focused {
+                            handle
+                                .state::<state::AppState>()
+                                .blur_epoch
+                                .fetch_add(1, Ordering::SeqCst);
+                        } else {
+                            let epoch = handle
+                                .state::<state::AppState>()
+                                .blur_epoch
+                                .fetch_add(1, Ordering::SeqCst)
+                                + 1;
+                            let app = handle.clone();
+                            tauri::async_runtime::spawn(async move {
+                                tokio::time::sleep(std::time::Duration::from_millis(180)).await;
+                                let app_state = app.state::<state::AppState>();
+                                if app_state.blur_epoch.load(Ordering::SeqCst) != epoch {
+                                    return;
+                                }
+                                if !app_state.expanded.load(Ordering::SeqCst) {
+                                    return;
+                                }
+                                if let Some(notch) = app.get_webview_window("notch") {
+                                    if notch.is_focused().unwrap_or(false) {
+                                        return;
+                                    }
+                                }
+                                if let Err(error) = window::set_expanded(&app, false) {
+                                    eprintln!("notch: failed to collapse on focus loss: {error}");
+                                }
+                            });
                         }
                     }
+                    tauri::WindowEvent::ScaleFactorChanged { .. } => {
+                        let expanded = handle
+                            .state::<state::AppState>()
+                            .expanded
+                            .load(Ordering::SeqCst);
+                        if let Err(error) = window::reapply(&handle, expanded) {
+                            eprintln!("notch: failed to recenter after a scale change: {error}");
+                        }
+                    }
+                    _ => {}
                 });
             }
 

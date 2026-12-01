@@ -23,6 +23,32 @@ struct NotchState {
     expanded: bool,
 }
 
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum ShortcutAction {
+    Expand,
+    Collapse,
+    Refocus,
+}
+
+pub fn shortcut_action(expanded: bool, focused: bool) -> ShortcutAction {
+    if !expanded {
+        ShortcutAction::Expand
+    } else if focused {
+        ShortcutAction::Collapse
+    } else {
+        ShortcutAction::Refocus
+    }
+}
+
+/// Re-apply the current geometry without animating, e.g. after a scale change.
+pub fn reapply(app: &AppHandle, expanded: bool) -> Result<(), String> {
+    let window = app
+        .get_webview_window("notch")
+        .ok_or_else(|| "notch window is missing".to_string())?;
+    let width = monitor_logical_width(&window)?;
+    apply_geometry(&window, geometry(width, expanded))
+}
+
 pub fn geometry(monitor_logical_width: f64, expanded: bool) -> Geometry {
     let (width, height) = if expanded {
         (EXPANDED_WIDTH, EXPANDED_HEIGHT)
@@ -168,5 +194,12 @@ mod tests {
     fn centers_expanded_panel_with_fractional_offset() {
         let g = geometry(1439.0, true);
         assert_eq!((g.x, g.y, g.width, g.height), (477.5, 0.0, 484.0, 624.0));
+    }
+
+    #[test]
+    fn shortcut_expands_when_hidden_and_refocuses_when_open_elsewhere() {
+        assert_eq!(shortcut_action(false, false), ShortcutAction::Expand);
+        assert_eq!(shortcut_action(true, false), ShortcutAction::Refocus);
+        assert_eq!(shortcut_action(true, true), ShortcutAction::Collapse);
     }
 }

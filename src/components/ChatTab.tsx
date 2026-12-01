@@ -1,4 +1,4 @@
-import { useRef, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { KeyRound, MessageCircle, X } from "lucide-react";
 import type { ActionProposal, Message } from "../types";
 import { ActionCard } from "./ActionCard";
@@ -17,6 +17,7 @@ interface ChatTabProps {
   onOpenSettings: () => void;
   proposals: ActionProposal[];
   busyAction?: string | null;
+  focusToken?: number;
   onConfirm: (id: string) => void;
   onCancel: (id: string) => void;
   onOpenLink: (url: string) => void;
@@ -40,6 +41,7 @@ export function ChatTab({
   onOpenSettings,
   proposals,
   busyAction = null,
+  focusToken,
   onConfirm,
   onCancel,
   onOpenLink,
@@ -47,6 +49,10 @@ export function ChatTab({
   const composer = useRef<ComposerHandle>(null);
   const [dismissedError, setDismissedError] = useState<string | null>(null);
   const empty = messages.length === 0 && !draft;
+
+  useEffect(() => {
+    if (focusToken !== undefined) composer.current?.focus();
+  }, [focusToken]);
 
   return (
     <div className="tab-body chat-tab">

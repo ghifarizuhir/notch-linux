@@ -34,6 +34,9 @@ vi.mock("./api", () => ({
   saveApiKey: vi.fn(),
   clearApiKey: vi.fn(),
   saveModel: vi.fn(),
+  setLaunchAtLogin: vi.fn(),
+  onFocusChat: vi.fn().mockResolvedValue(() => {}),
+  onOpenSettings: vi.fn().mockResolvedValue(() => {}),
 }));
 
 test("clicking the collapsed pill asks Rust to expand the window", () => {

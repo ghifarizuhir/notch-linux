@@ -13,6 +13,7 @@ interface SettingsTabProps {
   onSaveModel: (model: string) => Promise<void> | void;
   onOpenKeyPage: () => void;
   onReloadModels?: () => void;
+  onSetLaunchAtLogin?: (enabled: boolean) => Promise<void> | void;
 }
 
 function contextLabel(length: number): string {
@@ -31,6 +32,7 @@ export function SettingsTab({
   onSaveModel,
   onOpenKeyPage,
   onReloadModels,
+  onSetLaunchAtLogin,
 }: SettingsTabProps) {
   const [key, setKey] = useState("");
   const [query, setQuery] = useState("");
@@ -210,6 +212,26 @@ export function SettingsTab({
             );
           })}
         </div>
+      </section>
+
+      <section className="settings-section">
+        <h3>Startup</h3>
+        {onSetLaunchAtLogin ? (
+          <label className="toggle-row">
+            <span>Start Notch at login</span>
+            <input
+              type="checkbox"
+              aria-label="Start at login"
+              checked={config.launchAtLogin}
+              onChange={(event) =>
+                void onSetLaunchAtLogin(event.currentTarget.checked)
+              }
+            />
+          </label>
+        ) : null}
+        <p className="hint">
+          Applies to installed builds; dev builds skip autostart.
+        </p>
       </section>
 
       <section className="settings-section">

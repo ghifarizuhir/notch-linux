@@ -1,4 +1,4 @@
-use tauri::State;
+use tauri::{AppHandle, State};
 
 use crate::config::{self, ConfigFile, PublicConfig};
 use crate::state::AppState;
@@ -52,4 +52,30 @@ pub fn set_last_tab(state: State<'_, AppState>, tab: String) -> Result<(), Strin
     }
     update(&state, |config| config.last_tab = tab)?;
     Ok(())
+}
+
+#[tauri::command]
+pub fn set_launch_at_login(
+    app: AppHandle,
+    state: State<'_, AppState>,
+    enabled: bool,
+) -> Result<PublicConfig, String> {
+    let _ = &app;
+    let public = update(&state, |config| config.launch_at_login = enabled)?;
+
+    #[cfg(not(debug_assertions))]
+    {
+        use tauri_plugin_autostart::ManagerExt;
+        let manager = app.autolaunch();
+        let result = if enabled {
+            manager.enable()
+        } else {
+            manager.disable()
+        };
+        if let Err(error) = result {
+            return Err(format!("Could not update autostart: {error}"));
+        }
+    }
+
+    Ok(public)
 }

@@ -4,12 +4,15 @@ import {
   clearApiKey,
   fetchModels,
   getPublicConfig,
+  onFocusChat,
   onNotchState,
+  onOpenSettings,
   openExternal,
   saveApiKey,
   saveModel,
   setExpanded,
   setLastTab,
+  setLaunchAtLogin,
 } from "./api";
 import { ChatTab } from "./components/ChatTab";
 import { PanelHeader } from "./components/PanelHeader";
@@ -32,6 +35,7 @@ function App() {
   const [tab, setTab] = useState<Tab>("chat");
   const [config, setConfig] = useState<PublicConfig | null>(null);
   const [now, setNow] = useState(() => Date.now());
+  const [focusToken, setFocusToken] = useState(0);
   const [models, setModels] = useState<ModelInfo[]>([]);
   const [loadingModels, setLoadingModels] = useState(false);
   const [modelsError, setModelsError] = useState<string | null>(null);
@@ -86,6 +90,10 @@ function App() {
     setConfig(await saveModel(model));
   };
 
+  const updateLaunchAtLogin = async (enabled: boolean) => {
+    setConfig(await setLaunchAtLogin(enabled));
+  };
+
   const reloadModels = () => {
     setModelsLoaded(false);
     setModelsError(null);
@@ -94,6 +102,34 @@ function App() {
   useEffect(() => {
     const timer = window.setInterval(() => setNow(Date.now()), 30_000);
     return () => window.clearInterval(timer);
+  }, []);
+
+  useEffect(() => {
+    let cancelled = false;
+    const unlisteners: Array<() => void> = [];
+
+    Promise.all([
+      onFocusChat(() => {
+        setTab("chat");
+        void setLastTab("chat");
+        setFocusToken((token) => token + 1);
+      }),
+      onOpenSettings(() => {
+        setTab("settings");
+        void setLastTab("settings");
+      }),
+    ]).then((offs) => {
+      if (cancelled) {
+        offs.forEach((off) => off());
+      } else {
+        unlisteners.push(...offs);
+      }
+    });
+
+    return () => {
+      cancelled = true;
+      unlisteners.forEach((off) => off());
+    };
   }, []);
 
   useEffect(() => {
@@ -207,6 +243,7 @@ function App() {
               onConfirm={chat.confirm}
               onCancel={chat.cancel}
               onOpenLink={openExternal}
+              focusToken={focusToken}
             />
           ) : tab === "todos" ? (
             <TodosTab />
@@ -233,6 +270,7 @@ function App() {
                 void openExternal("https://openrouter.ai/keys")
               }
               onReloadModels={reloadModels}
+              onSetLaunchAtLogin={updateLaunchAtLogin}
             />
           )}
         </div>

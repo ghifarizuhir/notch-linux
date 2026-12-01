@@ -30,6 +30,9 @@ export const clearApiKey = () => invoke<PublicConfig>("clear_api_key");
 export const saveModel = (model: string) =>
   invoke<PublicConfig>("save_model", { model });
 
+export const setLaunchAtLogin = (enabled: boolean) =>
+  invoke<PublicConfig>("set_launch_at_login", { enabled });
+
 export const fetchModels = () => invoke<ModelInfo[]>("fetch_models");
 
 export const setLastTab = (tab: Tab) =>
@@ -96,6 +99,12 @@ export const onChatActions = (
   listen<{ proposals: ActionProposal[] }>("chat://actions", (event) =>
     cb(event.payload.proposals),
   );
+
+export const onFocusChat = (cb: () => void): Promise<UnlistenFn> =>
+  listen("notch://focus-chat", () => cb());
+
+export const onOpenSettings = (cb: () => void): Promise<UnlistenFn> =>
+  listen("notch://open-settings", () => cb());
 
 export const confirmAction = (id: string) =>
   invoke<Message>("confirm_action", { id });

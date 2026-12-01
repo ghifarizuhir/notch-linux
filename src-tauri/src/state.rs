@@ -13,6 +13,7 @@ use crate::models_cache::ModelsCache;
 pub struct AppState {
     pub expanded: AtomicBool,
     pub anim_epoch: AtomicU64,
+    pub blur_epoch: AtomicU64,
     pub config_path: PathBuf,
     pub config: Mutex<ConfigFile>,
     pub db: Mutex<Connection>,
@@ -43,6 +44,7 @@ impl AppState {
         Ok(Self {
             expanded: AtomicBool::new(false),
             anim_epoch: AtomicU64::new(0),
+            blur_epoch: AtomicU64::new(0),
             config_path,
             config: Mutex::new(config),
             db: Mutex::new(db),
