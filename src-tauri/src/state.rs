@@ -8,6 +8,7 @@ use tokio_util::sync::CancellationToken;
 
 use crate::chat::actions::PendingActions;
 use crate::config::ConfigFile;
+use crate::models_cache::ModelsCache;
 
 pub struct AppState {
     pub expanded: AtomicBool,
@@ -19,6 +20,7 @@ pub struct AppState {
     pub streaming: AtomicBool,
     pub chat_cancel: Mutex<Option<CancellationToken>>,
     pub pending_actions: PendingActions,
+    pub models_cache: Mutex<Option<ModelsCache>>,
 }
 
 impl AppState {
@@ -48,6 +50,7 @@ impl AppState {
             streaming: AtomicBool::new(false),
             chat_cancel: Mutex::new(None),
             pending_actions: PendingActions::default(),
+            models_cache: Mutex::new(None),
         })
     }
 }

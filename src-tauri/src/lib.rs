@@ -5,6 +5,7 @@ mod db;
 mod links;
 mod messages;
 mod models;
+mod models_cache;
 mod reminders;
 mod state;
 mod time;
@@ -44,6 +45,7 @@ pub fn run() {
             commands::chat::new_chat,
             commands::chat::confirm_action,
             commands::chat::cancel_action,
+            commands::models::fetch_models,
             commands::links::open_external
         ])
         .setup(|app| {

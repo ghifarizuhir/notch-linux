@@ -48,3 +48,13 @@ pub struct ActionProposal {
     pub due_at_utc: Option<i64>,
     pub label: String,
 }
+
+#[derive(Debug, Clone, Serialize)]
+#[serde(rename_all = "camelCase")]
+pub struct ModelInfo {
+    pub id: String,
+    pub name: String,
+    pub context_length: u64,
+    pub prompt_price: String,
+    pub completion_price: String,
+}

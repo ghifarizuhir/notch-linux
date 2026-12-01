@@ -1,20 +1,25 @@
 import { useEffect, useState } from "react";
 import { Sparkles, X } from "lucide-react";
 import {
+  clearApiKey,
+  fetchModels,
   getPublicConfig,
   onNotchState,
   openExternal,
+  saveApiKey,
+  saveModel,
   setExpanded,
   setLastTab,
 } from "./api";
 import { ChatTab } from "./components/ChatTab";
 import { PanelHeader } from "./components/PanelHeader";
 import { RemindersTab } from "./components/RemindersTab";
+import { SettingsTab } from "./components/SettingsTab";
 import { TodosTab } from "./components/TodosTab";
 import { useChat } from "./hooks/useChat";
 import { useReminders } from "./hooks/useReminders";
 import { nextReminderLabel } from "./lib/time";
-import type { PublicConfig, Tab } from "./types";
+import type { ModelInfo, PublicConfig, Tab } from "./types";
 
 const TABS: Tab[] = ["chat", "todos", "reminders", "settings"];
 
@@ -22,17 +27,69 @@ function isTab(value: string): value is Tab {
   return (TABS as string[]).includes(value);
 }
 
-function SettingsPlaceholder() {
-  return <p className="panel-placeholder">Settings are coming next.</p>;
-}
-
 function App() {
   const [expanded, setLocalExpanded] = useState(false);
   const [tab, setTab] = useState<Tab>("chat");
   const [config, setConfig] = useState<PublicConfig | null>(null);
   const [now, setNow] = useState(() => Date.now());
+  const [models, setModels] = useState<ModelInfo[]>([]);
+  const [loadingModels, setLoadingModels] = useState(false);
+  const [modelsError, setModelsError] = useState<string | null>(null);
+  const [modelsLoaded, setModelsLoaded] = useState(false);
   const reminders = useReminders();
   const chat = useChat();
+
+  useEffect(() => {
+    if (
+      tab !== "settings" ||
+      modelsLoaded ||
+      models.length > 0 ||
+      loadingModels ||
+      modelsError
+    ) {
+      return;
+    }
+
+    let cancelled = false;
+    setLoadingModels(true);
+    fetchModels()
+      .then((list) => {
+        if (!cancelled) {
+          setModels(list);
+          setModelsError(null);
+        }
+      })
+      .catch((cause) => {
+        if (!cancelled) setModelsError(String(cause));
+      })
+      .finally(() => {
+        if (!cancelled) {
+          setLoadingModels(false);
+          setModelsLoaded(true);
+        }
+      });
+
+    return () => {
+      cancelled = true;
+    };
+  }, [tab, modelsLoaded, models.length, loadingModels, modelsError]);
+
+  const updateKey = async (key: string) => {
+    setConfig(await saveApiKey(key));
+  };
+
+  const removeKey = async () => {
+    setConfig(await clearApiKey());
+  };
+
+  const chooseModel = async (model: string) => {
+    setConfig(await saveModel(model));
+  };
+
+  const reloadModels = () => {
+    setModelsLoaded(false);
+    setModelsError(null);
+  };
 
   useEffect(() => {
     const timer = window.setInterval(() => setNow(Date.now()), 30_000);
@@ -164,7 +221,19 @@ function App() {
               onDelete={reminders.remove}
             />
           ) : (
-            <SettingsPlaceholder />
+            <SettingsTab
+              config={config}
+              models={models}
+              loadingModels={loadingModels}
+              modelsError={modelsError}
+              onSaveKey={updateKey}
+              onClearKey={removeKey}
+              onSaveModel={chooseModel}
+              onOpenKeyPage={() =>
+                void openExternal("https://openrouter.ai/keys")
+              }
+              onReloadModels={reloadModels}
+            />
           )}
         </div>
       </section>

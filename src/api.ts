@@ -3,6 +3,7 @@ import { listen, type UnlistenFn } from "@tauri-apps/api/event";
 import type {
   ActionProposal,
   Message,
+  ModelInfo,
   PublicConfig,
   Reminder,
   Tab,
@@ -20,6 +21,16 @@ export const onNotchState = (
   );
 
 export const getPublicConfig = () => invoke<PublicConfig>("get_public_config");
+
+export const saveApiKey = (key: string) =>
+  invoke<PublicConfig>("save_api_key", { key });
+
+export const clearApiKey = () => invoke<PublicConfig>("clear_api_key");
+
+export const saveModel = (model: string) =>
+  invoke<PublicConfig>("save_model", { model });
+
+export const fetchModels = () => invoke<ModelInfo[]>("fetch_models");
 
 export const setLastTab = (tab: Tab) =>
   invoke<void>("set_last_tab", { tab });

@@ -43,3 +43,11 @@ export interface ActionProposal {
   dueAtLocal: string | null;
   label: string;
 }
+
+export interface ModelInfo {
+  id: string;
+  name: string;
+  contextLength: number;
+  promptPrice: string;
+  completionPrice: string;
+}
