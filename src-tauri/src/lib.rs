@@ -4,6 +4,7 @@ mod db;
 mod models;
 mod state;
 mod time;
+mod todos;
 mod validate;
 mod window;
 
@@ -21,7 +22,12 @@ pub fn run() {
             commands::config::save_api_key,
             commands::config::clear_api_key,
             commands::config::save_model,
-            commands::config::set_last_tab
+            commands::config::set_last_tab,
+            commands::todos::list_todos,
+            commands::todos::add_todo,
+            commands::todos::set_todo_done,
+            commands::todos::delete_todo,
+            commands::todos::clear_completed_todos
         ])
         .setup(|app| {
             let state = state::AppState::load(app.handle())

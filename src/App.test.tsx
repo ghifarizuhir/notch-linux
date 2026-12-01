@@ -6,6 +6,14 @@ import * as api from "./api";
 vi.mock("./api", () => ({
   setExpanded: vi.fn().mockResolvedValue(undefined),
   onNotchState: vi.fn().mockResolvedValue(() => {}),
+  getPublicConfig: vi.fn().mockResolvedValue({
+    hasKey: false,
+    model: "anthropic/claude-haiku-5.5",
+    launchAtLogin: true,
+    hotkey: "Ctrl+Shift+Space",
+    lastTab: "chat",
+  }),
+  setLastTab: vi.fn().mockResolvedValue(undefined),
 }));
 
 test("clicking the collapsed pill asks Rust to expand the window", () => {

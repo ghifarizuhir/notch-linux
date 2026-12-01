@@ -1,9 +1,28 @@
 import { useEffect, useState } from "react";
 import { Sparkles, X } from "lucide-react";
-import { onNotchState, setExpanded } from "./api";
+import { getPublicConfig, onNotchState, setExpanded, setLastTab } from "./api";
+import { PanelHeader } from "./components/PanelHeader";
+import { TodosTab } from "./components/TodosTab";
+import type { Tab } from "./types";
+
+const TABS: Tab[] = ["chat", "todos", "reminders", "settings"];
+
+function isTab(value: string): value is Tab {
+  return (TABS as string[]).includes(value);
+}
+
+function TabPlaceholder({ tab }: { tab: Tab }) {
+  const copy: Record<Exclude<Tab, "todos">, string> = {
+    chat: "Chat is coming next.",
+    reminders: "Reminders are coming next.",
+    settings: "Settings are coming next.",
+  };
+  return <p className="panel-placeholder">{copy[tab as Exclude<Tab, "todos">]}</p>;
+}
 
 function App() {
   const [expanded, setLocalExpanded] = useState(false);
+  const [tab, setTab] = useState<Tab>("chat");
 
   useEffect(() => {
     let unlisten: (() => void) | undefined;
@@ -16,6 +35,12 @@ function App() {
         unlisten = off;
       }
     });
+
+    getPublicConfig()
+      .then((config) => {
+        if (!cancelled && isTab(config.lastTab)) setTab(config.lastTab);
+      })
+      .catch(() => {});
 
     return () => {
       cancelled = true;
@@ -45,6 +70,11 @@ function App() {
     void setExpanded(false);
   };
 
+  const changeTab = (next: Tab) => {
+    setTab(next);
+    void setLastTab(next);
+  };
+
   if (!expanded) {
     return (
       <div className="notch-root">
@@ -69,6 +99,11 @@ function App() {
             <Sparkles size={14} aria-hidden="true" />
             <span>Notch</span>
           </div>
+          <PanelHeader
+            active={tab}
+            onChange={changeTab}
+            onSettings={() => changeTab("settings")}
+          />
           <button
             className="icon-button"
             type="button"
@@ -79,7 +114,7 @@ function App() {
           </button>
         </header>
         <div className="panel-content">
-          <p className="panel-placeholder">Your assistant is getting ready.</p>
+          {tab === "todos" ? <TodosTab /> : <TabPlaceholder tab={tab} />}
         </div>
       </section>
     </div>
