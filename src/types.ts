@@ -28,3 +28,18 @@ export interface Reminder {
   done: boolean;
   createdAt: number;
 }
+
+export interface Message {
+  id: number;
+  role: "user" | "assistant" | "note" | string;
+  content: string;
+  createdAt: number;
+}
+
+export interface ActionProposal {
+  id: string;
+  kind: "addTodo" | "addReminder";
+  title: string;
+  dueAtLocal: string | null;
+  label: string;
+}

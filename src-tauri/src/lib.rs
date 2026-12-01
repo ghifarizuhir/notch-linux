@@ -2,6 +2,7 @@ mod chat;
 mod commands;
 mod config;
 mod db;
+mod links;
 mod messages;
 mod models;
 mod reminders;
@@ -40,7 +41,8 @@ pub fn run() {
             commands::chat::list_messages,
             commands::chat::send_chat,
             commands::chat::cancel_chat,
-            commands::chat::new_chat
+            commands::chat::new_chat,
+            commands::links::open_external
         ])
         .setup(|app| {
             let state = state::AppState::load(app.handle())

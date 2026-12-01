@@ -1,6 +1,6 @@
 import { invoke } from "@tauri-apps/api/core";
 import { listen, type UnlistenFn } from "@tauri-apps/api/event";
-import type { PublicConfig, Reminder, Tab, Todo } from "./types";
+import type { Message, PublicConfig, Reminder, Tab, Todo } from "./types";
 
 export const setExpanded = (expanded: boolean) =>
   invoke<void>("set_expanded", { expanded });
@@ -47,3 +47,30 @@ export const deleteReminder = (id: number) =>
 
 export const onRemindersChanged = (cb: () => void): Promise<UnlistenFn> =>
   listen("reminders://changed", () => cb());
+
+export const listMessages = () => invoke<Message[]>("list_messages");
+
+export const sendChat = (content: string) =>
+  invoke<void>("send_chat", { content });
+
+export const cancelChat = () => invoke<void>("cancel_chat");
+
+export const newChat = () => invoke<void>("new_chat");
+
+export const onChatDelta = (cb: (text: string) => void): Promise<UnlistenFn> =>
+  listen<{ text: string }>("chat://delta", (event) => cb(event.payload.text));
+
+export const onChatDone = (
+  cb: (cancelled: boolean) => void,
+): Promise<UnlistenFn> =>
+  listen<{ cancelled: boolean }>("chat://done", (event) =>
+    cb(event.payload.cancelled),
+  );
+
+export const onChatError = (cb: (message: string) => void): Promise<UnlistenFn> =>
+  listen<{ message: string }>("chat://error", (event) =>
+    cb(event.payload.message),
+  );
+
+export const openExternal = (url: string) =>
+  invoke<void>("open_external", { url });

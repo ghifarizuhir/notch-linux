@@ -1,12 +1,20 @@
 import { useEffect, useState } from "react";
 import { Sparkles, X } from "lucide-react";
-import { getPublicConfig, onNotchState, setExpanded, setLastTab } from "./api";
+import {
+  getPublicConfig,
+  onNotchState,
+  openExternal,
+  setExpanded,
+  setLastTab,
+} from "./api";
+import { ChatTab } from "./components/ChatTab";
 import { PanelHeader } from "./components/PanelHeader";
 import { RemindersTab } from "./components/RemindersTab";
 import { TodosTab } from "./components/TodosTab";
+import { useChat } from "./hooks/useChat";
 import { useReminders } from "./hooks/useReminders";
 import { nextReminderLabel } from "./lib/time";
-import type { Tab } from "./types";
+import type { PublicConfig, Tab } from "./types";
 
 const TABS: Tab[] = ["chat", "todos", "reminders", "settings"];
 
@@ -14,19 +22,17 @@ function isTab(value: string): value is Tab {
   return (TABS as string[]).includes(value);
 }
 
-function TabPlaceholder({ tab }: { tab: Tab }) {
-  const copy: Record<"chat" | "settings", string> = {
-    chat: "Chat is coming next.",
-    settings: "Settings are coming next.",
-  };
-  return <p className="panel-placeholder">{copy[tab as "chat" | "settings"]}</p>;
+function SettingsPlaceholder() {
+  return <p className="panel-placeholder">Settings are coming next.</p>;
 }
 
 function App() {
   const [expanded, setLocalExpanded] = useState(false);
   const [tab, setTab] = useState<Tab>("chat");
+  const [config, setConfig] = useState<PublicConfig | null>(null);
   const [now, setNow] = useState(() => Date.now());
   const reminders = useReminders();
+  const chat = useChat();
 
   useEffect(() => {
     const timer = window.setInterval(() => setNow(Date.now()), 30_000);
@@ -46,8 +52,11 @@ function App() {
     });
 
     getPublicConfig()
-      .then((config) => {
-        if (!cancelled && isTab(config.lastTab)) setTab(config.lastTab);
+      .then((loaded) => {
+        if (!cancelled) {
+          setConfig(loaded);
+          if (isTab(loaded.lastTab)) setTab(loaded.lastTab);
+        }
       })
       .catch(() => {});
 
@@ -125,7 +134,23 @@ function App() {
           </button>
         </header>
         <div className="panel-content">
-          {tab === "todos" ? (
+          {tab === "chat" ? (
+            <ChatTab
+              messages={chat.messages}
+              draft={chat.draft}
+              streaming={chat.streaming}
+              error={chat.error}
+              hasKey={config?.hasKey ?? false}
+              onSend={chat.send}
+              onStop={chat.stop}
+              onClear={chat.clear}
+              onOpenSettings={() => changeTab("settings")}
+              proposals={[]}
+              onConfirm={() => {}}
+              onCancel={() => {}}
+              onOpenLink={openExternal}
+            />
+          ) : tab === "todos" ? (
             <TodosTab />
           ) : tab === "reminders" ? (
             <RemindersTab
@@ -138,7 +163,7 @@ function App() {
               onDelete={reminders.remove}
             />
           ) : (
-            <TabPlaceholder tab={tab} />
+            <SettingsPlaceholder />
           )}
         </div>
       </section>
