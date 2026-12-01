@@ -21,6 +21,7 @@ vi.mock("./api", () => ({
   deleteReminder: vi.fn(),
   listMessages: vi.fn().mockResolvedValue([]),
   sendChat: vi.fn(),
+  retryChat: vi.fn(),
   cancelChat: vi.fn(),
   newChat: vi.fn(),
   onChatDelta: vi.fn().mockResolvedValue(() => {}),

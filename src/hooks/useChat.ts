@@ -9,6 +9,7 @@ import {
   onChatDelta,
   onChatDone,
   onChatError,
+  retryChat,
   sendChat,
 } from "../api";
 import type { ActionProposal, Message } from "../types";
@@ -23,6 +24,7 @@ export interface ChatState {
   send: (content: string) => Promise<void>;
   stop: () => void;
   clear: () => Promise<void>;
+  retry: () => Promise<void>;
   confirm: (id: string) => Promise<void>;
   cancel: (id: string) => Promise<void>;
 }
@@ -97,6 +99,19 @@ export function useChat(): ChatState {
     void cancelChat();
   }, []);
 
+  const retry = useCallback(async () => {
+    setError(null);
+    setDraft("");
+    setProposals([]);
+    setStreaming(true);
+    try {
+      await retryChat();
+    } catch (cause) {
+      setStreaming(false);
+      setError(String(cause));
+    }
+  }, []);
+
   const clear = useCallback(async () => {
     try {
       await newChat();
@@ -142,6 +157,7 @@ export function useChat(): ChatState {
     send,
     stop,
     clear,
+    retry,
     confirm,
     cancel,
   };

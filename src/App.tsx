@@ -237,6 +237,7 @@ function App() {
               onSend={chat.send}
               onStop={chat.stop}
               onClear={chat.clear}
+              onRetry={chat.retry}
               onOpenSettings={() => changeTab("settings")}
               proposals={chat.proposals}
               busyAction={chat.busyAction}

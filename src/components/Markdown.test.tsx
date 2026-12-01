@@ -1,4 +1,4 @@
-import { render } from "@testing-library/react";
+import { render, screen } from "@testing-library/react";
 import { test, expect } from "vitest";
 import { Markdown } from "./Markdown";
 
@@ -10,4 +10,9 @@ test("renders markdown but strips scripts and event handlers", () => {
   expect(container.querySelector("img")?.getAttribute("onerror")).toBeNull();
   expect(container.innerHTML).toContain("<strong>hi</strong>");
   expect(container.querySelector('a[href^="javascript:"]')).toBeNull();
+});
+
+test("adds a copy button to code blocks", () => {
+  render(<Markdown content={"```js\nconst x = 1;\n```"} />);
+  expect(screen.getByRole("button", { name: /copy code/i })).toBeInTheDocument();
 });

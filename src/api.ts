@@ -74,6 +74,8 @@ export const listMessages = () => invoke<Message[]>("list_messages");
 export const sendChat = (content: string) =>
   invoke<void>("send_chat", { content });
 
+export const retryChat = () => invoke<void>("retry_chat");
+
 export const cancelChat = () => invoke<void>("cancel_chat");
 
 export const newChat = () => invoke<void>("new_chat");

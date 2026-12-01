@@ -43,7 +43,19 @@ pub fn send_chat(
     if content.chars().count() > 4_000 {
         return Err("That message is too long (4,000 characters max).".to_string());
     }
+    start_chat(app, state, Some(content))
+}
 
+#[tauri::command]
+pub fn retry_chat(app: AppHandle, state: State<'_, AppState>) -> Result<(), String> {
+    start_chat(app, state, None)
+}
+
+fn start_chat(
+    app: AppHandle,
+    state: State<'_, AppState>,
+    content: Option<String>,
+) -> Result<(), String> {
     if state.streaming.swap(true, Ordering::SeqCst) {
         return Err("A reply is already streaming.".to_string());
     }
@@ -81,6 +93,13 @@ pub fn send_chat(
             }
         };
 
+        if content.is_none()
+            && context.last().map(|message| message.role.as_str()) != Some("user")
+        {
+            state.streaming.store(false, Ordering::SeqCst);
+            return Err("There is nothing to retry.".to_string());
+        }
+
         let todos = match todos::open_titles(&conn, 20) {
             Ok(todos) => todos,
             Err(error) => {
@@ -100,9 +119,11 @@ pub fn send_chat(
             }
         };
 
-        if let Err(error) = messages::append(&conn, "user", &content) {
-            state.streaming.store(false, Ordering::SeqCst);
-            return Err(error);
+        if let Some(content) = content.as_ref() {
+            if let Err(error) = messages::append(&conn, "user", content) {
+                state.streaming.store(false, Ordering::SeqCst);
+                return Err(error);
+            }
         }
 
         let system = prompt::system_prompt(Local::now().fixed_offset(), &todos, &reminders);
@@ -117,10 +138,12 @@ pub fn send_chat(
                 content: message.content,
             });
         }
-        chat.push(ChatMessage {
-            role: "user".to_string(),
-            content: content.clone(),
-        });
+        if let Some(content) = content {
+            chat.push(ChatMessage {
+                role: "user".to_string(),
+                content,
+            });
+        }
         chat
     };
 

@@ -44,6 +44,7 @@ pub fn run() {
             commands::reminders::delete_reminder,
             commands::chat::list_messages,
             commands::chat::send_chat,
+            commands::chat::retry_chat,
             commands::chat::cancel_chat,
             commands::chat::new_chat,
             commands::chat::confirm_action,

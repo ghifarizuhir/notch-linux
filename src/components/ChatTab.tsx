@@ -14,6 +14,7 @@ interface ChatTabProps {
   onSend: (text: string) => void | Promise<void>;
   onStop: () => void;
   onClear: () => void;
+  onRetry?: () => void;
   onOpenSettings: () => void;
   proposals: ActionProposal[];
   busyAction?: string | null;
@@ -38,6 +39,7 @@ export function ChatTab({
   onSend,
   onStop,
   onClear,
+  onRetry,
   onOpenSettings,
   proposals,
   busyAction = null,
@@ -71,14 +73,25 @@ export function ChatTab({
       {error && error !== dismissedError ? (
         <div className="chat-error" role="alert">
           <span>{error}</span>
-          <button
-            type="button"
-            className="row-action"
-            aria-label="Dismiss error"
-            onClick={() => setDismissedError(error)}
-          >
-            <X size={13} aria-hidden="true" />
-          </button>
+          <div className="chat-error-actions">
+            {onRetry ? (
+              <button
+                type="button"
+                className="text-button"
+                onClick={onRetry}
+              >
+                Retry
+              </button>
+            ) : null}
+            <button
+              type="button"
+              className="row-action"
+              aria-label="Dismiss error"
+              onClick={() => setDismissedError(error)}
+            >
+              <X size={13} aria-hidden="true" />
+            </button>
+          </div>
         </div>
       ) : null}
 
