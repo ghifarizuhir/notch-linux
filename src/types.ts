@@ -19,3 +19,12 @@ export interface Todo {
   createdAt: number;
   completedAt: number | null;
 }
+
+export interface Reminder {
+  id: number;
+  title: string;
+  dueAtUtc: number;
+  firedAt: number | null;
+  done: boolean;
+  createdAt: number;
+}

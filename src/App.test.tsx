@@ -14,6 +14,11 @@ vi.mock("./api", () => ({
     lastTab: "chat",
   }),
   setLastTab: vi.fn().mockResolvedValue(undefined),
+  listReminders: vi.fn().mockResolvedValue([]),
+  onRemindersChanged: vi.fn().mockResolvedValue(() => {}),
+  addReminder: vi.fn(),
+  setReminderDone: vi.fn(),
+  deleteReminder: vi.fn(),
 }));
 
 test("clicking the collapsed pill asks Rust to expand the window", () => {

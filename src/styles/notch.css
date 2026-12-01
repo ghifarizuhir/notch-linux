@@ -392,6 +392,60 @@
   color: var(--text);
 }
 
+.reminder-add {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.reminder-add-row {
+  display: flex;
+  gap: 8px;
+}
+
+.datetime-input {
+  color-scheme: dark;
+  font-size: 12.5px;
+}
+
+.datetime-input::-webkit-calendar-picker-indicator {
+  filter: invert(0.65);
+  cursor: pointer;
+}
+
+.reminder-groups {
+  flex: 1;
+  min-height: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+  overflow-y: auto;
+}
+
+.reminder-group h3 {
+  margin: 0 0 4px;
+  color: var(--muted);
+  font-size: 10.5px;
+  font-weight: 600;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+}
+
+.reminder-group.overdue h3 {
+  color: #ff9c9c;
+}
+
+.reminder-due {
+  flex: none;
+  color: var(--muted);
+  font-size: 11.5px;
+  font-variant-numeric: tabular-nums;
+}
+
+.reminder-due.overdue {
+  color: #ff9c9c;
+}
+
 @keyframes panel-in {
   from {
     opacity: 0;

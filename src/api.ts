@@ -1,6 +1,6 @@
 import { invoke } from "@tauri-apps/api/core";
 import { listen, type UnlistenFn } from "@tauri-apps/api/event";
-import type { PublicConfig, Tab, Todo } from "./types";
+import type { PublicConfig, Reminder, Tab, Todo } from "./types";
 
 export const setExpanded = (expanded: boolean) =>
   invoke<void>("set_expanded", { expanded });
@@ -33,3 +33,17 @@ export const clearCompletedTodos = () =>
 
 export const onTodosChanged = (cb: () => void): Promise<UnlistenFn> =>
   listen("todos://changed", () => cb());
+
+export const listReminders = () => invoke<Reminder[]>("list_reminders");
+
+export const addReminder = (title: string, localDatetime: string) =>
+  invoke<Reminder>("add_reminder", { title, localDatetime });
+
+export const setReminderDone = (id: number, done: boolean) =>
+  invoke<Reminder>("set_reminder_done", { id, done });
+
+export const deleteReminder = (id: number) =>
+  invoke<void>("delete_reminder", { id });
+
+export const onRemindersChanged = (cb: () => void): Promise<UnlistenFn> =>
+  listen("reminders://changed", () => cb());

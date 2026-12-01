@@ -2,6 +2,7 @@ mod commands;
 mod config;
 mod db;
 mod models;
+mod reminders;
 mod state;
 mod time;
 mod todos;
@@ -16,6 +17,7 @@ use tauri::Manager;
 pub fn run() {
     tauri::Builder::default()
         .plugin(tauri_plugin_opener::init())
+        .plugin(tauri_plugin_notification::init())
         .invoke_handler(tauri::generate_handler![
             commands::window::set_expanded,
             commands::config::get_public_config,
@@ -27,13 +29,18 @@ pub fn run() {
             commands::todos::add_todo,
             commands::todos::set_todo_done,
             commands::todos::delete_todo,
-            commands::todos::clear_completed_todos
+            commands::todos::clear_completed_todos,
+            commands::reminders::list_reminders,
+            commands::reminders::add_reminder,
+            commands::reminders::set_reminder_done,
+            commands::reminders::delete_reminder
         ])
         .setup(|app| {
             let state = state::AppState::load(app.handle())
                 .expect("failed to load the Notch config and database");
             app.manage(state);
             window::init_window(app.handle()).expect("failed to initialize the notch window");
+            reminders::spawn_scheduler(app.handle().clone());
 
             let handle = app.handle().clone();
             if let Some(notch) = app.get_webview_window("notch") {

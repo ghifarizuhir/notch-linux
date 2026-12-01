@@ -2,7 +2,10 @@ import { useEffect, useState } from "react";
 import { Sparkles, X } from "lucide-react";
 import { getPublicConfig, onNotchState, setExpanded, setLastTab } from "./api";
 import { PanelHeader } from "./components/PanelHeader";
+import { RemindersTab } from "./components/RemindersTab";
 import { TodosTab } from "./components/TodosTab";
+import { useReminders } from "./hooks/useReminders";
+import { nextReminderLabel } from "./lib/time";
 import type { Tab } from "./types";
 
 const TABS: Tab[] = ["chat", "todos", "reminders", "settings"];
@@ -12,17 +15,23 @@ function isTab(value: string): value is Tab {
 }
 
 function TabPlaceholder({ tab }: { tab: Tab }) {
-  const copy: Record<Exclude<Tab, "todos">, string> = {
+  const copy: Record<"chat" | "settings", string> = {
     chat: "Chat is coming next.",
-    reminders: "Reminders are coming next.",
     settings: "Settings are coming next.",
   };
-  return <p className="panel-placeholder">{copy[tab as Exclude<Tab, "todos">]}</p>;
+  return <p className="panel-placeholder">{copy[tab as "chat" | "settings"]}</p>;
 }
 
 function App() {
   const [expanded, setLocalExpanded] = useState(false);
   const [tab, setTab] = useState<Tab>("chat");
+  const [now, setNow] = useState(() => Date.now());
+  const reminders = useReminders();
+
+  useEffect(() => {
+    const timer = window.setInterval(() => setNow(Date.now()), 30_000);
+    return () => window.clearInterval(timer);
+  }, []);
 
   useEffect(() => {
     let unlisten: (() => void) | undefined;
@@ -85,7 +94,9 @@ function App() {
           onClick={expand}
         >
           <Sparkles className="pill-spark" size={15} aria-hidden="true" />
-          <span className="pill-status">Ask anything</span>
+          <span className="pill-status">
+            {nextReminderLabel(reminders.reminders, now)}
+          </span>
         </button>
       </div>
     );
@@ -114,7 +125,21 @@ function App() {
           </button>
         </header>
         <div className="panel-content">
-          {tab === "todos" ? <TodosTab /> : <TabPlaceholder tab={tab} />}
+          {tab === "todos" ? (
+            <TodosTab />
+          ) : tab === "reminders" ? (
+            <RemindersTab
+              reminders={reminders.reminders}
+              now={now}
+              loading={reminders.loading}
+              error={reminders.error}
+              onAdd={reminders.add}
+              onToggle={reminders.toggle}
+              onDelete={reminders.remove}
+            />
+          ) : (
+            <TabPlaceholder tab={tab} />
+          )}
         </div>
       </section>
     </div>
