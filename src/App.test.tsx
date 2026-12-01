@@ -1,0 +1,15 @@
+import { render, screen, fireEvent } from "@testing-library/react";
+import { vi, test, expect } from "vitest";
+import App from "./App";
+import * as api from "./api";
+
+vi.mock("./api", () => ({
+  setExpanded: vi.fn().mockResolvedValue(undefined),
+  onNotchState: vi.fn().mockResolvedValue(() => {}),
+}));
+
+test("clicking the collapsed pill asks Rust to expand the window", () => {
+  render(<App />);
+  fireEvent.click(screen.getByRole("button", { name: /ask anything/i }));
+  expect(api.setExpanded).toHaveBeenCalledWith(true);
+});
