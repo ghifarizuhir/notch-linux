@@ -32,8 +32,8 @@ pub fn open(path: &Path) -> Result<Connection, String> {
             .map_err(|e| format!("could not create {}: {e}", parent.display()))?;
     }
 
-    let mut conn = Connection::open(path)
-        .map_err(|e| format!("could not open {}: {e}", path.display()))?;
+    let mut conn =
+        Connection::open(path).map_err(|e| format!("could not open {}: {e}", path.display()))?;
     conn.execute_batch("PRAGMA journal_mode=WAL; PRAGMA foreign_keys=ON;")
         .map_err(|e| format!("could not configure the database: {e}"))?;
     migrate(&mut conn)?;

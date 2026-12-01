@@ -20,3 +20,12 @@ pub struct Reminder {
     pub done: bool,
     pub created_at: i64,
 }
+
+#[derive(Debug, Clone, Serialize)]
+#[serde(rename_all = "camelCase")]
+pub struct Message {
+    pub id: i64,
+    pub role: String,
+    pub content: String,
+    pub created_at: i64,
+}

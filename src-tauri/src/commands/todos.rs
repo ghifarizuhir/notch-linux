@@ -18,11 +18,7 @@ pub fn list_todos(state: State<'_, AppState>) -> Result<Vec<Todo>, String> {
 }
 
 #[tauri::command]
-pub fn add_todo(
-    app: AppHandle,
-    state: State<'_, AppState>,
-    title: String,
-) -> Result<Todo, String> {
+pub fn add_todo(app: AppHandle, state: State<'_, AppState>, title: String) -> Result<Todo, String> {
     let todo = {
         let conn = lock_db(&state)?;
         todos::add(&conn, &title)?
@@ -57,10 +53,7 @@ pub fn delete_todo(app: AppHandle, state: State<'_, AppState>, id: i64) -> Resul
 }
 
 #[tauri::command]
-pub fn clear_completed_todos(
-    app: AppHandle,
-    state: State<'_, AppState>,
-) -> Result<(), String> {
+pub fn clear_completed_todos(app: AppHandle, state: State<'_, AppState>) -> Result<(), String> {
     {
         let conn = lock_db(&state)?;
         todos::clear_completed(&conn)?;

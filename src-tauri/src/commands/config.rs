@@ -3,10 +3,7 @@ use tauri::State;
 use crate::config::{self, ConfigFile, PublicConfig};
 use crate::state::AppState;
 
-fn update(
-    state: &AppState,
-    change: impl FnOnce(&mut ConfigFile),
-) -> Result<PublicConfig, String> {
+fn update(state: &AppState, change: impl FnOnce(&mut ConfigFile)) -> Result<PublicConfig, String> {
     let mut config = state
         .config
         .lock()

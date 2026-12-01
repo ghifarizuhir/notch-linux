@@ -1,9 +1,10 @@
 use std::path::PathBuf;
-use std::sync::atomic::{AtomicBool, AtomicU64};
 use std::sync::Mutex;
+use std::sync::atomic::{AtomicBool, AtomicU64};
 
 use rusqlite::Connection;
 use tauri::{AppHandle, Manager};
+use tokio_util::sync::CancellationToken;
 
 use crate::config::ConfigFile;
 
@@ -13,6 +14,9 @@ pub struct AppState {
     pub config_path: PathBuf,
     pub config: Mutex<ConfigFile>,
     pub db: Mutex<Connection>,
+    pub http: reqwest::Client,
+    pub streaming: AtomicBool,
+    pub chat_cancel: Mutex<Option<CancellationToken>>,
 }
 
 impl AppState {
@@ -27,6 +31,10 @@ impl AppState {
         std::fs::create_dir_all(&data_dir)
             .map_err(|e| format!("could not create the data directory: {e}"))?;
         let db = crate::db::open(&data_dir.join("notch.db"))?;
+        let http = reqwest::Client::builder()
+            .connect_timeout(std::time::Duration::from_secs(10))
+            .build()
+            .map_err(|e| format!("could not create the HTTP client: {e}"))?;
 
         Ok(Self {
             expanded: AtomicBool::new(false),
@@ -34,6 +42,9 @@ impl AppState {
             config_path,
             config: Mutex::new(config),
             db: Mutex::new(db),
+            http,
+            streaming: AtomicBool::new(false),
+            chat_cancel: Mutex::new(None),
         })
     }
 }

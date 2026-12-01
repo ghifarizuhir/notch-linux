@@ -1,6 +1,8 @@
+mod chat;
 mod commands;
 mod config;
 mod db;
+mod messages;
 mod models;
 mod reminders;
 mod state;
@@ -15,6 +17,7 @@ use tauri::Manager;
 
 #[cfg_attr(mobile, tauri::mobile_entry_point)]
 pub fn run() {
+    let _ = env_logger::try_init();
     tauri::Builder::default()
         .plugin(tauri_plugin_opener::init())
         .plugin(tauri_plugin_notification::init())
@@ -33,7 +36,11 @@ pub fn run() {
             commands::reminders::list_reminders,
             commands::reminders::add_reminder,
             commands::reminders::set_reminder_done,
-            commands::reminders::delete_reminder
+            commands::reminders::delete_reminder,
+            commands::chat::list_messages,
+            commands::chat::send_chat,
+            commands::chat::cancel_chat,
+            commands::chat::new_chat
         ])
         .setup(|app| {
             let state = state::AppState::load(app.handle())

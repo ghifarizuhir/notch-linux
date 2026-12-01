@@ -1,5 +1,5 @@
 use chrono::{Local, NaiveDateTime, TimeZone, Utc};
-use rusqlite::{params, Connection, OptionalExtension, Row};
+use rusqlite::{Connection, OptionalExtension, Row, params};
 use tauri::{AppHandle, Emitter, Manager};
 use tauri_plugin_notification::NotificationExt;
 
@@ -133,10 +133,9 @@ pub fn mark_fired(conn: &Connection, ids: &[i64], fired_at: i64) -> Result<(), S
 pub fn parse_local_in<Tz: TimeZone>(input: &str, tz: Tz) -> Result<i64, String> {
     let naive = NaiveDateTime::parse_from_str(input, "%Y-%m-%dT%H:%M")
         .map_err(|_| "Use a date and time like 2026-12-02T09:30.".to_string())?;
-    let local = tz
-        .from_local_datetime(&naive)
-        .single()
-        .ok_or_else(|| "That local time doesn't exist or is ambiguous; pick another.".to_string())?;
+    let local = tz.from_local_datetime(&naive).single().ok_or_else(|| {
+        "That local time doesn't exist or is ambiguous; pick another.".to_string()
+    })?;
     Ok(local.timestamp_millis())
 }
 

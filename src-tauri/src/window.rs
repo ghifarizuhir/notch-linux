@@ -1,9 +1,7 @@
 use std::sync::atomic::Ordering;
 use std::time::Duration;
 
-use tauri::{
-    AppHandle, Emitter, LogicalPosition, LogicalSize, Manager, Position, Size,
-};
+use tauri::{AppHandle, Emitter, LogicalPosition, LogicalSize, Manager, Position, Size};
 
 use crate::state::AppState;
 

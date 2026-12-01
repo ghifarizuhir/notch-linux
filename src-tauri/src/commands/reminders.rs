@@ -49,11 +49,7 @@ pub fn set_reminder_done(
 }
 
 #[tauri::command]
-pub fn delete_reminder(
-    app: AppHandle,
-    state: State<'_, AppState>,
-    id: i64,
-) -> Result<(), String> {
+pub fn delete_reminder(app: AppHandle, state: State<'_, AppState>, id: i64) -> Result<(), String> {
     {
         let conn = lock_db(&state)?;
         reminders::delete(&conn, id)?;
