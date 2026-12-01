@@ -1,5 +1,10 @@
 mod commands;
+mod config;
+mod db;
+mod models;
 mod state;
+mod time;
+mod validate;
 mod window;
 
 use std::sync::atomic::Ordering;
@@ -10,9 +15,18 @@ use tauri::Manager;
 pub fn run() {
     tauri::Builder::default()
         .plugin(tauri_plugin_opener::init())
-        .invoke_handler(tauri::generate_handler![commands::window::set_expanded])
+        .invoke_handler(tauri::generate_handler![
+            commands::window::set_expanded,
+            commands::config::get_public_config,
+            commands::config::save_api_key,
+            commands::config::clear_api_key,
+            commands::config::save_model,
+            commands::config::set_last_tab
+        ])
         .setup(|app| {
-            app.manage(state::AppState::default());
+            let state = state::AppState::load(app.handle())
+                .expect("failed to load the Notch config and database");
+            app.manage(state);
             window::init_window(app.handle()).expect("failed to initialize the notch window");
 
             let handle = app.handle().clone();
