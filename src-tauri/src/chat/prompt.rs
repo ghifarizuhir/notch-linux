@@ -46,7 +46,7 @@ pub fn system_prompt(
     }
 
     prompt.push_str(
-        "\nWhen the user asks to add a to-do or set a reminder, call the matching tool. \
+        "\nWhen the user asks to add a to-do or set a reminder, call add_todo or add_reminder. \
          Never claim it was created: the app asks the user to confirm first.\n\
          Answer questions about what's on the user's plate from the lists above.\n",
     );
@@ -74,5 +74,17 @@ mod tests {
         assert!(p.contains("Buy milk"));
         assert!(p.contains("Call dentist"));
         assert!(!p.to_lowercase().contains("role: note"));
+    }
+
+    #[test]
+    fn prompt_names_the_creation_tools() {
+        let now = chrono::FixedOffset::east_opt(0)
+            .unwrap()
+            .with_ymd_and_hms(2026, 12, 1, 12, 0, 0)
+            .unwrap();
+        let p = system_prompt(now, &[], &[]);
+        assert!(p.contains("add_todo"));
+        assert!(p.contains("add_reminder"));
+        assert!(p.contains("confirm"));
     }
 }

@@ -42,6 +42,8 @@ pub fn run() {
             commands::chat::send_chat,
             commands::chat::cancel_chat,
             commands::chat::new_chat,
+            commands::chat::confirm_action,
+            commands::chat::cancel_action,
             commands::links::open_external
         ])
         .setup(|app| {

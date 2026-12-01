@@ -298,6 +298,11 @@
   gap: 2px;
 }
 
+.action-buttons button:disabled {
+  opacity: 0.4;
+  cursor: default;
+}
+
 .composer {
   flex: none;
   display: flex;

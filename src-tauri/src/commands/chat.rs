@@ -4,11 +4,14 @@ use chrono::Local;
 use serde_json::json;
 use tauri::{AppHandle, Emitter, Manager, State};
 use tokio_util::sync::CancellationToken;
+use uuid::Uuid;
 
+use crate::chat::actions;
 use crate::chat::openrouter::{self, ChatMessage};
 use crate::chat::prompt;
+use crate::chat::tools;
 use crate::messages;
-use crate::models::Message;
+use crate::models::{ActionKind, ActionProposal, Message};
 use crate::reminders;
 use crate::state::AppState;
 use crate::time::now_ms;
@@ -131,6 +134,7 @@ pub fn send_chat(
     }
 
     let http = state.http.clone();
+    let tool_definitions = tools::definitions();
     let emit_app = app.clone();
     tauri::async_runtime::spawn(async move {
         let stream_app = emit_app.clone();
@@ -139,7 +143,7 @@ pub fn send_chat(
             &api_key,
             &model,
             &chat_messages,
-            &[],
+            &tool_definitions,
             cancel,
             move |text| {
                 let _ = stream_app.emit("chat://delta", json!({ "text": text }));
@@ -149,6 +153,40 @@ pub fn send_chat(
 
         match result {
             Ok(outcome) => {
+                let mut proposals = Vec::new();
+                for call in outcome.tool_calls.iter().take(5) {
+                    match tools::validate(&call.name, &call.arguments) {
+                        Ok(validated) => {
+                            let label = match validated.kind {
+                                ActionKind::AddTodo => validated.title.clone(),
+                                ActionKind::AddReminder => validated
+                                    .due_at_utc
+                                    .map(reminders::format_label)
+                                    .unwrap_or_default(),
+                            };
+                            proposals.push(ActionProposal {
+                                id: Uuid::new_v4().to_string(),
+                                kind: validated.kind,
+                                title: validated.title,
+                                due_at_local: validated.due_at_local,
+                                due_at_utc: validated.due_at_utc,
+                                label,
+                            });
+                        }
+                        Err(error) => {
+                            log::warn!("notch: dropped invalid tool call: {error}");
+                        }
+                    }
+                }
+
+                if !proposals.is_empty() {
+                    let state = app.state::<AppState>();
+                    for proposal in &proposals {
+                        state.pending_actions.insert(proposal.clone());
+                    }
+                    let _ = app.emit("chat://actions", json!({ "proposals": proposals }));
+                }
+
                 if !outcome.text.is_empty() {
                     let state = app.state::<AppState>();
                     if let Ok(conn) = state.db.lock() {
@@ -183,10 +221,46 @@ pub fn cancel_chat(state: State<'_, AppState>) -> Result<(), String> {
 }
 
 #[tauri::command]
+pub fn confirm_action(
+    app: AppHandle,
+    state: State<'_, AppState>,
+    id: String,
+) -> Result<Message, String> {
+    let proposal = state
+        .pending_actions
+        .take(&id)
+        .ok_or_else(|| "That action was already handled.".to_string())?;
+
+    let note = {
+        let conn = lock_db(&state)?;
+        actions::apply(&conn, &proposal)?
+    };
+
+    match proposal.kind {
+        ActionKind::AddTodo => {
+            let _ = app.emit("todos://changed", ());
+        }
+        ActionKind::AddReminder => {
+            let _ = app.emit("reminders://changed", ());
+        }
+    }
+
+    Ok(note)
+}
+
+#[tauri::command]
+pub fn cancel_action(state: State<'_, AppState>, id: String) -> Result<(), String> {
+    let _ = state.pending_actions.take(&id);
+    Ok(())
+}
+
+#[tauri::command]
 pub fn new_chat(state: State<'_, AppState>) -> Result<(), String> {
     if state.streaming.load(Ordering::SeqCst) {
         return Err("Stop the current reply before starting a new chat.".to_string());
     }
     let conn = lock_db(&state)?;
-    messages::clear(&conn)
+    messages::clear(&conn)?;
+    state.pending_actions.clear();
+    Ok(())
 }

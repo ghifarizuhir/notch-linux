@@ -6,6 +6,7 @@ use rusqlite::Connection;
 use tauri::{AppHandle, Manager};
 use tokio_util::sync::CancellationToken;
 
+use crate::chat::actions::PendingActions;
 use crate::config::ConfigFile;
 
 pub struct AppState {
@@ -17,6 +18,7 @@ pub struct AppState {
     pub http: reqwest::Client,
     pub streaming: AtomicBool,
     pub chat_cancel: Mutex<Option<CancellationToken>>,
+    pub pending_actions: PendingActions,
 }
 
 impl AppState {
@@ -45,6 +47,7 @@ impl AppState {
             http,
             streaming: AtomicBool::new(false),
             chat_cancel: Mutex::new(None),
+            pending_actions: PendingActions::default(),
         })
     }
 }

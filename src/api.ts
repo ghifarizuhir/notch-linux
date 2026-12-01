@@ -1,6 +1,13 @@
 import { invoke } from "@tauri-apps/api/core";
 import { listen, type UnlistenFn } from "@tauri-apps/api/event";
-import type { Message, PublicConfig, Reminder, Tab, Todo } from "./types";
+import type {
+  ActionProposal,
+  Message,
+  PublicConfig,
+  Reminder,
+  Tab,
+  Todo,
+} from "./types";
 
 export const setExpanded = (expanded: boolean) =>
   invoke<void>("set_expanded", { expanded });
@@ -71,6 +78,19 @@ export const onChatError = (cb: (message: string) => void): Promise<UnlistenFn> 
   listen<{ message: string }>("chat://error", (event) =>
     cb(event.payload.message),
   );
+
+export const onChatActions = (
+  cb: (proposals: ActionProposal[]) => void,
+): Promise<UnlistenFn> =>
+  listen<{ proposals: ActionProposal[] }>("chat://actions", (event) =>
+    cb(event.payload.proposals),
+  );
+
+export const confirmAction = (id: string) =>
+  invoke<Message>("confirm_action", { id });
+
+export const cancelAction = (id: string) =>
+  invoke<void>("cancel_action", { id });
 
 export const openExternal = (url: string) =>
   invoke<void>("open_external", { url });

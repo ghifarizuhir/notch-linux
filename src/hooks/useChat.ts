@@ -1,23 +1,30 @@
 import { useCallback, useEffect, useState } from "react";
 import {
+  cancelAction,
   cancelChat,
+  confirmAction,
   listMessages,
   newChat,
+  onChatActions,
   onChatDelta,
   onChatDone,
   onChatError,
   sendChat,
 } from "../api";
-import type { Message } from "../types";
+import type { ActionProposal, Message } from "../types";
 
 export interface ChatState {
   messages: Message[];
   draft: string;
   streaming: boolean;
   error: string | null;
+  proposals: ActionProposal[];
+  busyAction: string | null;
   send: (content: string) => Promise<void>;
   stop: () => void;
   clear: () => Promise<void>;
+  confirm: (id: string) => Promise<void>;
+  cancel: (id: string) => Promise<void>;
 }
 
 export function useChat(): ChatState {
@@ -25,6 +32,8 @@ export function useChat(): ChatState {
   const [draft, setDraft] = useState("");
   const [streaming, setStreaming] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  const [proposals, setProposals] = useState<ActionProposal[]>([]);
+  const [busyAction, setBusyAction] = useState<string | null>(null);
 
   const load = useCallback(async () => {
     try {
@@ -54,6 +63,7 @@ export function useChat(): ChatState {
           setError(message);
           void load();
         }),
+        onChatActions((next) => setProposals(next)),
       ]);
       if (cancelled) {
         offs.forEach((off) => off());
@@ -72,6 +82,7 @@ export function useChat(): ChatState {
   const send = useCallback(async (content: string) => {
     setError(null);
     setDraft("");
+    setProposals([]);
     setStreaming(true);
     try {
       await sendChat(content);
@@ -92,10 +103,46 @@ export function useChat(): ChatState {
       setMessages([]);
       setDraft("");
       setError(null);
+      setProposals([]);
+      setBusyAction(null);
     } catch (cause) {
       setError(String(cause));
     }
   }, []);
 
-  return { messages, draft, streaming, error, send, stop, clear };
+  const confirm = useCallback(async (id: string) => {
+    setBusyAction(id);
+    try {
+      const note = await confirmAction(id);
+      setMessages((current) => [...current, note]);
+      setProposals((current) => current.filter((proposal) => proposal.id !== id));
+    } catch (cause) {
+      setError(String(cause));
+    } finally {
+      setBusyAction(null);
+    }
+  }, []);
+
+  const cancel = useCallback(async (id: string) => {
+    setProposals((current) => current.filter((proposal) => proposal.id !== id));
+    try {
+      await cancelAction(id);
+    } catch (cause) {
+      setError(String(cause));
+    }
+  }, []);
+
+  return {
+    messages,
+    draft,
+    streaming,
+    error,
+    proposals,
+    busyAction,
+    send,
+    stop,
+    clear,
+    confirm,
+    cancel,
+  };
 }

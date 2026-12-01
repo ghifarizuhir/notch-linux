@@ -1,6 +1,7 @@
 import { useRef, useState } from "react";
 import { KeyRound, MessageCircle, X } from "lucide-react";
 import type { ActionProposal, Message } from "../types";
+import { ActionCard } from "./ActionCard";
 import { Composer, type ComposerHandle } from "./Composer";
 import { MessageList } from "./MessageList";
 
@@ -15,6 +16,7 @@ interface ChatTabProps {
   onClear: () => void;
   onOpenSettings: () => void;
   proposals: ActionProposal[];
+  busyAction?: string | null;
   onConfirm: (id: string) => void;
   onCancel: (id: string) => void;
   onOpenLink: (url: string) => void;
@@ -37,6 +39,7 @@ export function ChatTab({
   onClear,
   onOpenSettings,
   proposals,
+  busyAction = null,
   onConfirm,
   onCancel,
   onOpenLink,
@@ -107,33 +110,13 @@ export function ChatTab({
       {proposals.length > 0 ? (
         <div className="action-list">
           {proposals.map((proposal) => (
-            <div key={proposal.id} className="action-card">
-              <div className="action-copy">
-                <span className="action-kind">
-                  {proposal.kind === "addTodo" ? "Add to-do" : "Add reminder"}
-                </span>
-                <strong>{proposal.title}</strong>
-                {proposal.kind === "addReminder" ? (
-                  <span className="action-detail">{proposal.label}</span>
-                ) : null}
-              </div>
-              <div className="action-buttons">
-                <button
-                  type="button"
-                  className="secondary-button"
-                  onClick={() => onCancel(proposal.id)}
-                >
-                  Cancel
-                </button>
-                <button
-                  type="button"
-                  className="primary-text-button"
-                  onClick={() => onConfirm(proposal.id)}
-                >
-                  Confirm
-                </button>
-              </div>
-            </div>
+            <ActionCard
+              key={proposal.id}
+              proposal={proposal}
+              busy={busyAction === proposal.id}
+              onConfirm={onConfirm}
+              onCancel={onCancel}
+            />
           ))}
         </div>
       ) : null}

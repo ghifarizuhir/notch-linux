@@ -26,6 +26,9 @@ vi.mock("./api", () => ({
   onChatDelta: vi.fn().mockResolvedValue(() => {}),
   onChatDone: vi.fn().mockResolvedValue(() => {}),
   onChatError: vi.fn().mockResolvedValue(() => {}),
+  onChatActions: vi.fn().mockResolvedValue(() => {}),
+  confirmAction: vi.fn(),
+  cancelAction: vi.fn(),
   openExternal: vi.fn(),
 }));
 

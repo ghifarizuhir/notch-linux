@@ -145,9 +145,10 @@ function App() {
               onStop={chat.stop}
               onClear={chat.clear}
               onOpenSettings={() => changeTab("settings")}
-              proposals={[]}
-              onConfirm={() => {}}
-              onCancel={() => {}}
+              proposals={chat.proposals}
+              busyAction={chat.busyAction}
+              onConfirm={chat.confirm}
+              onCancel={chat.cancel}
               onOpenLink={openExternal}
             />
           ) : tab === "todos" ? (
