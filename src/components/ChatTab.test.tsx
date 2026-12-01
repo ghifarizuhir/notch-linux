@@ -25,6 +25,22 @@ test("an example prompt fills the composer", () => {
   expect(screen.getByPlaceholderText(/ask anything/i)).toHaveValue("Remind me to ");
 });
 
+test("a dismissed error reappears when the same error recurs", () => {
+  const { rerender } = render(<ChatTab {...base} error="Rate limited." />);
+  fireEvent.click(screen.getByRole("button", { name: /dismiss error/i }));
+  expect(screen.queryByText("Rate limited.")).toBeNull();
+  rerender(<ChatTab {...base} error={null} />);
+  rerender(<ChatTab {...base} error="Rate limited." />);
+  expect(screen.getByText("Rate limited.")).toBeInTheDocument();
+});
+
+test("Retry is only offered for retryable errors", () => {
+  const { rerender } = render(<ChatTab {...base} error="Rate limited." />);
+  expect(screen.queryByRole("button", { name: /retry/i })).toBeNull();
+  rerender(<ChatTab {...base} error="Rate limited." onRetry={vi.fn()} />);
+  expect(screen.getByRole("button", { name: /retry/i })).toBeInTheDocument();
+});
+
 test("a note renders as a chip", () => {
   render(
     <ChatTab

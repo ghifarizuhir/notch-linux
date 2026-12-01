@@ -22,6 +22,9 @@ use tauri::Manager;
 pub fn run() {
     let _ = env_logger::try_init();
     tauri::Builder::default()
+        .plugin(tauri_plugin_single_instance::init(|app, _args, _cwd| {
+            desktop::show_existing(app);
+        }))
         .plugin(tauri_plugin_opener::init())
         .plugin(tauri_plugin_notification::init())
         .plugin(tauri_plugin_autostart::Builder::new().build())
@@ -53,10 +56,28 @@ pub fn run() {
             commands::links::open_external
         ])
         .setup(|app| {
-            let state = state::AppState::load(app.handle())
-                .expect("failed to load the Notch config and database");
+            let state = match state::AppState::load(app.handle()) {
+                Ok(state) => state,
+                Err(error) => {
+                    eprintln!("notch: failed to load state: {error}");
+                    use tauri_plugin_notification::NotificationExt;
+                    let _ = app
+                        .notification()
+                        .builder()
+                        .title("Notch")
+                        .body(format!("Notch couldn't start: {error}"))
+                        .show();
+                    app.handle().exit(1);
+                    return Ok(());
+                }
+            };
             app.manage(state);
-            window::init_window(app.handle()).expect("failed to initialize the notch window");
+            if let Err(error) = window::init_window(app.handle()) {
+                eprintln!("notch: failed to initialize the notch window: {error}");
+                if let Some(notch) = app.get_webview_window("notch") {
+                    let _ = notch.show();
+                }
+            }
             desktop::apply_autostart(app.handle());
             desktop::register_shortcut(app.handle());
             if let Err(error) = desktop::setup_tray(app.handle()) {

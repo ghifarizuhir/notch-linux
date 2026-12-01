@@ -1,4 +1,4 @@
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { Sparkles, X } from "lucide-react";
 import {
   clearApiKey,
@@ -39,44 +39,24 @@ function App() {
   const [models, setModels] = useState<ModelInfo[]>([]);
   const [loadingModels, setLoadingModels] = useState(false);
   const [modelsError, setModelsError] = useState<string | null>(null);
-  const [modelsLoaded, setModelsLoaded] = useState(false);
+  const [modelsNonce, setModelsNonce] = useState(0);
+  const modelsRequested = useRef(false);
+  const tabTouched = useRef(false);
   const reminders = useReminders();
   const chat = useChat();
 
   useEffect(() => {
-    if (
-      tab !== "settings" ||
-      modelsLoaded ||
-      models.length > 0 ||
-      loadingModels ||
-      modelsError
-    ) {
-      return;
-    }
-
-    let cancelled = false;
+    if (tab !== "settings" || modelsRequested.current) return;
+    modelsRequested.current = true;
     setLoadingModels(true);
     fetchModels()
       .then((list) => {
-        if (!cancelled) {
-          setModels(list);
-          setModelsError(null);
-        }
+        setModels(list);
+        setModelsError(null);
       })
-      .catch((cause) => {
-        if (!cancelled) setModelsError(String(cause));
-      })
-      .finally(() => {
-        if (!cancelled) {
-          setLoadingModels(false);
-          setModelsLoaded(true);
-        }
-      });
-
-    return () => {
-      cancelled = true;
-    };
-  }, [tab, modelsLoaded, models.length, loadingModels, modelsError]);
+      .catch((cause) => setModelsError(String(cause)))
+      .finally(() => setLoadingModels(false));
+  }, [tab, modelsNonce]);
 
   const updateKey = async (key: string) => {
     setConfig(await saveApiKey(key));
@@ -95,8 +75,9 @@ function App() {
   };
 
   const reloadModels = () => {
-    setModelsLoaded(false);
+    modelsRequested.current = false;
     setModelsError(null);
+    setModelsNonce((nonce) => nonce + 1);
   };
 
   useEffect(() => {
@@ -110,11 +91,13 @@ function App() {
 
     Promise.all([
       onFocusChat(() => {
+        tabTouched.current = true;
         setTab("chat");
         void setLastTab("chat");
         setFocusToken((token) => token + 1);
       }),
       onOpenSettings(() => {
+        tabTouched.current = true;
         setTab("settings");
         void setLastTab("settings");
       }),
@@ -148,7 +131,9 @@ function App() {
       .then((loaded) => {
         if (!cancelled) {
           setConfig(loaded);
-          if (isTab(loaded.lastTab)) setTab(loaded.lastTab);
+          if (!tabTouched.current && isTab(loaded.lastTab)) {
+            setTab(loaded.lastTab);
+          }
         }
       })
       .catch(() => {});
@@ -182,6 +167,7 @@ function App() {
   };
 
   const changeTab = (next: Tab) => {
+    tabTouched.current = true;
     setTab(next);
     void setLastTab(next);
   };
@@ -237,7 +223,7 @@ function App() {
               onSend={chat.send}
               onStop={chat.stop}
               onClear={chat.clear}
-              onRetry={chat.retry}
+              onRetry={chat.retryable ? chat.retry : undefined}
               onOpenSettings={() => changeTab("settings")}
               proposals={chat.proposals}
               busyAction={chat.busyAction}

@@ -56,6 +56,10 @@ export function ChatTab({
     if (focusToken !== undefined) composer.current?.focus();
   }, [focusToken]);
 
+  useEffect(() => {
+    if (!error) setDismissedError(null);
+  }, [error]);
+
   return (
     <div className="tab-body chat-tab">
       <div className="chat-toolbar">

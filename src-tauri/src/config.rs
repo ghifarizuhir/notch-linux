@@ -37,8 +37,18 @@ pub struct PublicConfig {
 
 pub fn load_or_default(path: &Path) -> Result<ConfigFile, String> {
     match std::fs::read_to_string(path) {
-        Ok(contents) => serde_json::from_str(&contents)
-            .map_err(|e| format!("could not parse {}: {e}", path.display())),
+        Ok(contents) => match serde_json::from_str(&contents) {
+            Ok(config) => Ok(config),
+            Err(error) => {
+                let backup = path.with_extension("json.bak");
+                let _ = std::fs::rename(path, &backup);
+                eprintln!(
+                    "notch: config was invalid ({error}); backed it up to {} and using defaults",
+                    backup.display()
+                );
+                Ok(ConfigFile::default())
+            }
+        },
         Err(error) if error.kind() == std::io::ErrorKind::NotFound => Ok(ConfigFile::default()),
         Err(error) => Err(format!("could not read {}: {error}", path.display())),
     }
@@ -133,6 +143,16 @@ mod tests {
             std::fs::metadata(&path).unwrap().permissions().mode() & 0o777,
             0o600
         );
+    }
+
+    #[test]
+    fn corrupt_config_is_backed_up_and_defaults_are_used() {
+        let dir = tempfile::tempdir().unwrap();
+        let path = dir.path().join("config.json");
+        std::fs::write(&path, "{not json").unwrap();
+        let cfg = load_or_default(&path).unwrap();
+        assert_eq!(cfg.model, "anthropic/claude-haiku-5.5");
+        assert!(dir.path().join("config.json.bak").exists());
     }
 
     #[test]

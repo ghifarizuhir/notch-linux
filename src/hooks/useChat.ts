@@ -21,6 +21,7 @@ export interface ChatState {
   error: string | null;
   proposals: ActionProposal[];
   busyAction: string | null;
+  retryable: boolean;
   send: (content: string) => Promise<void>;
   stop: () => void;
   clear: () => Promise<void>;
@@ -36,6 +37,7 @@ export function useChat(): ChatState {
   const [error, setError] = useState<string | null>(null);
   const [proposals, setProposals] = useState<ActionProposal[]>([]);
   const [busyAction, setBusyAction] = useState<string | null>(null);
+  const [retryable, setRetryable] = useState(false);
 
   const load = useCallback(async () => {
     try {
@@ -56,11 +58,13 @@ export function useChat(): ChatState {
         onChatDelta((text) => setDraft((current) => current + text)),
         onChatDone(() => {
           setStreaming(false);
+          setRetryable(false);
           setDraft("");
           void load();
         }),
         onChatError((message) => {
           setStreaming(false);
+          setRetryable(true);
           setDraft("");
           setError(message);
           void load();
@@ -85,11 +89,13 @@ export function useChat(): ChatState {
     setError(null);
     setDraft("");
     setProposals([]);
+    setRetryable(false);
     setStreaming(true);
     try {
       await sendChat(content);
     } catch (cause) {
       setStreaming(false);
+      setRetryable(false);
       setError(String(cause));
       throw cause;
     }
@@ -120,6 +126,7 @@ export function useChat(): ChatState {
       setError(null);
       setProposals([]);
       setBusyAction(null);
+      setRetryable(false);
     } catch (cause) {
       setError(String(cause));
     }
@@ -154,6 +161,7 @@ export function useChat(): ChatState {
     error,
     proposals,
     busyAction,
+    retryable,
     send,
     stop,
     clear,

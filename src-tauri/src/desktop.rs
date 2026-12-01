@@ -102,6 +102,10 @@ fn expand_and_focus(app: &AppHandle, open_chat: bool) {
     }
 }
 
+pub fn show_existing(app: &AppHandle) {
+    expand_and_focus(app, true);
+}
+
 pub fn handle_toggle(app: &AppHandle) {
     let expanded = is_expanded(app);
     let focused = is_focused(app);

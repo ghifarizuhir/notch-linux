@@ -34,8 +34,10 @@ pub fn open(path: &Path) -> Result<Connection, String> {
 
     let mut conn =
         Connection::open(path).map_err(|e| format!("could not open {}: {e}", path.display()))?;
-    conn.execute_batch("PRAGMA journal_mode=WAL; PRAGMA foreign_keys=ON;")
-        .map_err(|e| format!("could not configure the database: {e}"))?;
+    conn.execute_batch(
+        "PRAGMA journal_mode=WAL; PRAGMA foreign_keys=ON; PRAGMA busy_timeout=5000;",
+    )
+    .map_err(|e| format!("could not configure the database: {e}"))?;
     migrate(&mut conn)?;
     Ok(conn)
 }
@@ -87,6 +89,10 @@ mod tests {
                 )
                 .unwrap();
             assert_eq!(count, 3);
+            let timeout: i64 = conn
+                .query_row("PRAGMA busy_timeout", [], |r| r.get(0))
+                .unwrap();
+            assert_eq!(timeout, 5000);
         }
         open(&path).unwrap();
     }

@@ -93,8 +93,7 @@ fn start_chat(
             }
         };
 
-        if content.is_none()
-            && context.last().map(|message| message.role.as_str()) != Some("user")
+        if content.is_none() && context.last().map(|message| message.role.as_str()) != Some("user")
         {
             state.streaming.store(false, Ordering::SeqCst);
             return Err("There is nothing to retry.".to_string());
@@ -198,6 +197,12 @@ fn start_chat(
                         }
                         Err(error) => {
                             log::warn!("notch: dropped invalid tool call: {error}");
+                            let message = tools::rejection_message(&error);
+                            let state = app.state::<AppState>();
+                            if let Ok(conn) = state.db.lock() {
+                                let _ = messages::append(&conn, "note", &message);
+                            }
+                            let _ = app.emit("chat://error", json!({ "message": message }));
                         }
                     }
                 }

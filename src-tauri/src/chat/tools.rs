@@ -92,9 +92,20 @@ pub fn validate(name: &str, arguments: &str) -> Result<ValidatedAction, String> 
     }
 }
 
+pub fn rejection_message(error: &str) -> String {
+    format!("Couldn't create that action: {error}")
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn rejection_message_explains_the_failure() {
+        let message = rejection_message("That local time doesn't exist.");
+        assert!(message.contains("That local time doesn't exist."));
+        assert!(message.to_lowercase().contains("couldn't"));
+    }
 
     #[test]
     fn validates_add_todo_and_trims() {
@@ -112,6 +123,12 @@ mod tests {
         .unwrap();
         assert_eq!(a.title, "Call dentist");
         assert_eq!(a.due_at_local.as_deref(), Some("2030-01-02T09:00"));
+        let with_seconds = validate(
+            "add_reminder",
+            r#"{"title":"Call dentist","local_datetime":"2030-01-02T09:00:00"}"#,
+        )
+        .unwrap();
+        assert_eq!(with_seconds.due_at_utc, a.due_at_utc);
         assert!(validate("add_reminder", r#"{"title":"No time"}"#).is_err());
         assert!(
             validate(

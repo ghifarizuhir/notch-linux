@@ -113,25 +113,31 @@ pub fn upcoming(conn: &Connection, now_ms: i64, limit: usize) -> Result<Vec<Remi
         .map_err(|e| format!("could not read upcoming reminders: {e}"))
 }
 
-pub fn mark_fired(conn: &Connection, ids: &[i64], fired_at: i64) -> Result<(), String> {
+pub fn mark_fired(conn: &Connection, ids: &[i64], fired_at: i64) -> Result<Vec<i64>, String> {
     let transaction = conn
         .unchecked_transaction()
         .map_err(|e| format!("could not start the reminder update: {e}"))?;
+    let mut claimed = Vec::new();
     for id in ids {
-        transaction
+        let changed = transaction
             .execute(
                 "UPDATE reminders SET fired_at = ?1 WHERE id = ?2 AND fired_at IS NULL",
                 params![fired_at, id],
             )
             .map_err(|e| format!("could not mark the reminder as fired: {e}"))?;
+        if changed > 0 {
+            claimed.push(*id);
+        }
     }
     transaction
         .commit()
-        .map_err(|e| format!("could not commit the reminder update: {e}"))
+        .map_err(|e| format!("could not commit the reminder update: {e}"))?;
+    Ok(claimed)
 }
 
 pub fn parse_local_in<Tz: TimeZone>(input: &str, tz: Tz) -> Result<i64, String> {
     let naive = NaiveDateTime::parse_from_str(input, "%Y-%m-%dT%H:%M")
+        .or_else(|_| NaiveDateTime::parse_from_str(input, "%Y-%m-%dT%H:%M:%S"))
         .map_err(|_| "Use a date and time like 2026-12-02T09:30.".to_string())?;
     let local = tz.from_local_datetime(&naive).single().ok_or_else(|| {
         "That local time doesn't exist or is ambiguous; pick another.".to_string()
@@ -173,20 +179,26 @@ pub fn format_label(due_at_utc: i64) -> String {
 /// Fire every reminder that is due and hasn't been fired yet.
 pub fn fire_due(app: &AppHandle) -> Result<usize, String> {
     let now = now_ms();
-    let due = {
+    let (due, claimed) = {
         let state = app.state::<AppState>();
         let conn = state
             .db
             .lock()
             .map_err(|_| "the database lock was poisoned".to_string())?;
         let due = due_now(&conn, now)?;
-        if !due.is_empty() {
+        let claimed = if due.is_empty() {
+            Vec::new()
+        } else {
             let ids: Vec<i64> = due.iter().map(|reminder| reminder.id).collect();
-            mark_fired(&conn, &ids, now)?;
-        }
-        due
+            mark_fired(&conn, &ids, now)?
+        };
+        (due, claimed)
     };
 
+    let due: Vec<_> = due
+        .into_iter()
+        .filter(|reminder| claimed.contains(&reminder.id))
+        .collect();
     if due.is_empty() {
         return Ok(0);
     }
@@ -241,6 +253,15 @@ mod tests {
     }
 
     #[test]
+    fn accepts_an_optional_seconds_suffix() {
+        let tz = chrono::FixedOffset::east_opt(7 * 3600).unwrap();
+        assert_eq!(
+            parse_local_in("2026-12-02T09:30:00", tz).unwrap(),
+            parse_local_in("2026-12-02T09:30", tz).unwrap()
+        );
+    }
+
+    #[test]
     fn rejects_nonexistent_and_ambiguous_dst_times() {
         let tz = chrono_tz::America::New_York;
         assert!(parse_local_in("2026-03-08T02:30", tz).is_err()); // spring forward
@@ -256,7 +277,9 @@ mod tests {
         set_done(&conn, done.id, true).unwrap();
         let due = due_now(&conn, 5_000).unwrap();
         assert_eq!(due.iter().map(|r| r.id).collect::<Vec<_>>(), vec![past.id]);
-        mark_fired(&conn, &[past.id], 5_000).unwrap();
+        let claimed = mark_fired(&conn, &[past.id], 5_000).unwrap();
+        assert_eq!(claimed, vec![past.id]);
+        assert!(mark_fired(&conn, &[past.id], 6_000).unwrap().is_empty());
         assert!(due_now(&conn, 6_000).unwrap().is_empty());
         assert!(due_now(&conn, 10_000).unwrap().is_empty()); // past fired; future not due; done excluded
     }

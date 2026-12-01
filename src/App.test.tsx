@@ -40,6 +40,22 @@ vi.mock("./api", () => ({
   onOpenSettings: vi.fn().mockResolvedValue(() => {}),
 }));
 
+test("Settings loads the model list and keeps it visible", async () => {
+  (api.fetchModels as ReturnType<typeof vi.fn>).mockResolvedValue([
+    {
+      id: "test/model",
+      name: "Model One",
+      contextLength: 1000,
+      promptPrice: "0.0000001",
+      completionPrice: "0.0000005",
+    },
+  ]);
+  render(<App />);
+  fireEvent.click(screen.getByRole("button", { name: /ask anything/i }));
+  fireEvent.click(screen.getByRole("button", { name: "Settings" }));
+  expect(await screen.findByText("Model One")).toBeInTheDocument();
+});
+
 test("clicking the collapsed pill asks Rust to expand the window", () => {
   render(<App />);
   fireEvent.click(screen.getByRole("button", { name: /ask anything/i }));
