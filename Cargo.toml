@@ -1,0 +1,9 @@
+[package]
+name = "notch"
+version = "0.1.0"
+edition = "2021"
+description = "Minimalist Dynamic Island / Notch utility for Linux X11"
+
+[dependencies]
+gtk4 = { version = "0.9", features = ["v4_12"] }
+x11rb = { version = "0.13", features = ["xfixes"] }
