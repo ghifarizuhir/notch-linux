@@ -1,0 +1,62 @@
+# UX Audit — Notch (Linux X11 · v0.4.1 Single Bento HUD)
+
+> **Reference:** Evaluated against [docs/PRODUCT_BRIEF.md](file:///home/ghifari/notch-linux/docs/PRODUCT_BRIEF.md) & [docs/MOTION_SPEC.md](file:///home/ghifari/notch-linux/docs/MOTION_SPEC.md)  
+> **Scope:** [src/ui.rs](file:///home/ghifari/notch-linux/src/ui.rs), [src/style.css](file:///home/ghifari/notch-linux/src/style.css), [src/timer.rs](file:///home/ghifari/notch-linux/src/timer.rs), [src/clipboard.rs](file:///home/ghifari/notch-linux/src/clipboard.rs), [src/media.rs](file:///home/ghifari/notch-linux/src/media.rs), [src/hud.rs](file:///home/ghifari/notch-linux/src/hud.rs), [src/tray.rs](file:///home/ghifari/notch-linux/src/tray.rs), [src/x11.rs](file:///home/ghifari/notch-linux/src/x11.rs)
+
+---
+
+## 1. Current State & Interaction Map
+
+| State | Dimensions | Trigger | What the User Sees |
+| :--- | :--- | :--- | :--- |
+| **Collapsed (Idle / Single)** | `224×34` | Default / mouse leave (`420ms`) / `Esc` | Unified `16×16` `Status Morph` (dot or 3 bars), title (`"Notch"`, track, or `"Pomodoro"`/`"Break"`), optional `54×20` timer badge, then a fixed `34×16` host: **clock by default**, or abnormal battery/Wi-Fi icon(s) only (`≤20%` discharging, charging, Wi-Fi off/limited/disconnected; never Bluetooth) |
+| **Collapsed (Dual-Activity)** | `288×34` | Both Media & Timer active | Track title + `Status Morph` + constant `54×20` timer badge (with Cairo pause bars when paused) + quiet `34×16` clock (or abnormal Battery/Wi-Fi icon(s) only) |
+| **Transient HUD** | `264×34` (or `288×34`) | Volume (`pactl`/`wpctl`), Mic Mute (`@DEFAULT_AUDIO_SOURCE@`), Backlight, or XKB Caps Lock (`ModMask::LOCK`) while collapsed | Smoothly fades out ambient pill content; shows `18×18` Cairo speaker/waves/slash or sun/rays + slider bar (Volume/Brightness) or Cairo keycap/mic badge + shared sliding toggle switch (Caps Lock `ON`/`OFF` or Mic `MUTED`/`LIVE`) with `1500ms` auto-dismiss |
+| **Expanded Bento HUD (v0.4.1)** | `408×382` (`406×380` inner) | Hover (`220ms`), pill click (pins), or `Super+N` / `Ctrl+Alt+N` | `pill_bar` cross-morphs out (`1.0 → 0.0` over `p: 0→0.35`, zero duplicate header); `4px` top padding + `32px` Top Bar (`y=5..37`: left `28×28` Pin toggle button; right `28×28` Battery, Wi-Fi, Bluetooth, `1px` hairline, `88×28` SNI tray `3` or `2 + +N`) + `0px` gap + `336px` Bento (`196×176` Media + `8px` gap + `182×176` Pomodoro + `8px` gutter + `386×152` Clipboard) + `8px` bottom; pinned state shows quiet `1px` amber border + active Pin icon (no `16px` `PINNED` strip or whitespace click-to-pin) |
+| **Hidden** | `0×0` (off-screen slide) | Fullscreen active window (`500ms` poll) or Tray `"Show / Hide Notch"` | Slides cleanly off top edge (`y: 6 → -40`, `opacity: 1 → 0`), input region cleared |
+
+---
+
+## 2. Resolved Since Baseline v0.1 (`Shipped`)
+
+- **P0 #1 Explicit `Start` / `Pause` / `Resume` CTA:** Added `timer_toggle_btn` + `Focus` / `Break` / `Auto` / `-1m` / `+1m` / `Reset` alongside ring click.
+- **P0 #2 Click-to-Pin & Leave Grace:** Added click-to-pin (`.notch-shell-pinned` amber border, `420ms` leave delay, `220ms` enter anti-accidental delay, Option A whitespace click toggle).
+- **P0 #3 Global & In-HUD Keyboard Shortcuts:** `Super+N` / `Ctrl+Alt+N` global X11 hotkey; `Space` (play/pause), `1`–`9` (quick-copy + collapse), and `Esc` inside expanded HUD.
+- **P1 #5 Clipboard Ergonomics (`Pin`, `Undo`, `Tooltips`, Clear Guard):** Up to 5 pinned snippets, identity row glide animation, `Clear` → `4s Undo` with disabled guard when 0 unpinned items exist, and 300-char hover tooltips.
+- **P1 #6 Scrubber Precision & Bloom:** `18px` hit target with animated concentric thumb bloom and optimistic seek feedback.
+- **P2 #7 Keyboard Focus Rings:** Crisp `:focus-visible` outlines in [src/style.css](file:///home/ghifari/notch-linux/src/style.css).
+- **Option A Zero Duplication + Flow D Badge Consistency:** Removed duplicate header strip in expanded HUD (`408×362`), fixed `54×20` `Pill Timer Badge` dimensions across Running/Paused/Finished via Cairo pause bars, and preserved sub-minute seconds on mid-run `-1m`/`+1m` adjustments.
+- **Lightweight Persistence & MPRIS2 Player Switcher:** Added `~/.config/notch/state.conf` persistence for pinned clipboard snippets (never unpinned), `auto_transition`, and tray `Hover to Expand` toggle ([src/state.rs](file:///home/ghifari/notch-linux/src/state.rs)); added compact active player badge + 1-click cycle switcher (`Spotify ⇄`) in the `196×180` Media card ([src/media.rs](file:///home/ghifari/notch-linux/src/media.rs)).
+- **Caps Lock Transient HUD:** Added passive X11 XKB `STATE_NOTIFY` (`ModMask::LOCK`) watcher in [src/hud.rs](file:///home/ghifari/notch-linux/src/hud.rs) driving an animated Cairo keycap + sliding toggle switch (`#60A5FA` ON ↔ `#9CA3AF` OFF, `1500ms` auto-dismiss) in Flow E ([src/ui.rs](file:///home/ghifari/notch-linux/src/ui.rs)).
+- **Pomodoro Concept B Redesign (`Raycast Linear Bar`):** Modernized the `182×176` Pomodoro card in [src/ui.rs](file:///home/ghifari/notch-linux/src/ui.rs) and [src/style.css](file:///home/ghifari/notch-linux/src/style.css) from 7 separate boxed buttons into a segmented `Focus | Break` trough + `Auto` pill, `26px` tabular readout, `7px` glowing linear progress bar (`pomodoro_bar_geometry`), joined `-1m | +1m` stepper + live preset duration, and `[Start/Pause/Resume] + [↺]` capsule dock.
+- **Slice 1 Reliability & Multi-Monitor Polish:** Resolved `X11Display::primary_monitor` + optional `monitor=` config in `state.conf` ([src/ui.rs](file:///home/ghifari/notch-linux/src/ui.rs), [src/state.rs](file:///home/ghifari/notch-linux/src/state.rs)), scoped fullscreen auto-hide to Notch's active monitor ([src/x11.rs](file:///home/ghifari/notch-linux/src/x11.rs)), surfaced hotkey bind conflicts in the tray menu ([src/tray.rs](file:///home/ghifari/notch-linux/src/tray.rs)), moved remote album art off the command loop & replaced `thread::sleep` in [src/media.rs](file:///home/ghifari/notch-linux/src/media.rs), switched backlight watching to event-driven `udevadm monitor` + native GPU priority & `pactl` auto-reconnect ([src/hud.rs](file:///home/ghifari/notch-linux/src/hud.rs)), gated unseekable livestream scrubbers, and respected focused `Button`s on `Space`.
+- **Slice 2 Mic Mute HUD & Clipboard Hardening:** Added `@DEFAULT_AUDIO_SOURCE@` mic mute detection to `pactl` audio watcher ([src/hud.rs](file:///home/ghifari/notch-linux/src/hud.rs)), unified Cairo toggle switch + slashed mic icon (`MUTED` `#EF4444`/`#FCA5A5` ↔ `LIVE` `#34D399`/`#6EE7B7`, [src/ui.rs](file:///home/ghifari/notch-linux/src/ui.rs), [src/style.css](file:///home/ghifari/notch-linux/src/style.css)), guarded clipboard entries & persisted pins at `16 KiB` (`MAX_CLIPBOARD_ITEM_BYTES`, [src/clipboard.rs](file:///home/ghifari/notch-linux/src/clipboard.rs), [src/state.rs](file:///home/ghifari/notch-linux/src/state.rs)), reset clipboard `Undo` timer/button on Tray `Clear Clipboard` ([src/ui.rs](file:///home/ghifari/notch-linux/src/ui.rs)), and synced [docs/MOTION_SPEC.md](file:///home/ghifari/notch-linux/docs/MOTION_SPEC.md) `T1`/`T2`/`Flow E` + [designs/notch.figcraft](file:///home/ghifari/notch-linux/designs/notch.figcraft).
+- **Slice 3 Timer Defaults, Pin Visual Cue & Wayland Spike:** Added optional `focus_minutes` / `break_minutes` defaults (`1..=180`, default `25` / `5`) in `~/.config/notch/state.conf` ([src/state.rs](file:///home/ghifari/notch-linux/src/state.rs), [src/timer.rs](file:///home/ghifari/notch-linux/src/timer.rs), [src/ui.rs](file:///home/ghifari/notch-linux/src/ui.rs)) preserving `182×176` Pomodoro UI and transient `-1m`/`+1m` adjustments; added Option A-compliant `56×14` `.pin-badge` (`PINNED`, `can_target(false)`, clears `pill_bar` at `p >= 0.35`) + shell tooltip `"Pinned — click background or press Esc to collapse"` ([src/ui.rs](file:///home/ghifari/notch-linux/src/ui.rs), [src/style.css](file:///home/ghifari/notch-linux/src/style.css)); completed docs-only Wayland feasibility evaluation in [docs/WAYLAND_FEASIBILITY.md](file:///home/ghifari/notch-linux/docs/WAYLAND_FEASIBILITY.md).
+- **Slice 5 System Mirror (`Battery / Wi-Fi / SNI Tray`):** Added `src/system.rs` (UPower DisplayDevice + NetworkManager manager/device/AP, event-driven, 3s service-loss grace, sysfs fallback via `udevadm`) and `src/trayhost.rs` (StatusNotifierHost registration, watcher property reconciliation, Notch self-filter by PID/Id, icon-name/pixmap rendering, `Activate` command thread). Collapsed pill trades the clock for a fixed `34×16` battery/Wi-Fi cluster (`224/288` and title `130/132` unchanged); expanded Clipboard header gains `24px` battery/Wi-Fi buttons + a fixed `76px` tray slot with `+N`; battery/Wi-Fi popovers and tray overflow use `popdown_all()` on collapse/fullscreen/pin, with `Esc` closing the popover before the HUD. Notification messages and right-click DBusMenu remain intentionally out of scope; `mirror_tray=true` default with `false` escape hatch in `state.conf`. FigCraft Page 1 components + Page 4 Flow I and `MOTION_SPEC.md` synced.
+- **Slice 4 Design, Empty Media & Vector Icon Polish (`P1 #1` Resolved):** Replaced the dead vertical void in empty `media_card` (`196×176` Option A slot preserved) with a centered `44×44` Cairo geometric soundwave/disc emblem (`draw_media_empty_emblem`) + `"No active player"` / `"Waiting for player"` copy that cross-morphs inversely with active media (`1.0 - media_ui_opacity` at `14.0 s⁻¹`, `0px` layout shift, disabled targets when empty); tightened `.expanded-body` top padding (`16px 10px 8px 10px`) and `.pin-badge` (`padding: 0 7px; margin-top: 2px;`) for clean `2px` clearance above `y=17` Bento cards; replaced Volume/Muted/Brightness emoji labels (`🔊`/`🔉`/`🔈`/`🔇`/`☀`) with unified `18×18` Cairo vector icons (`draw_hud_bar_icon`); raised secondary/error text contrast to `>= 4.5:1` (`#9ca3af`, `#f87171`), added `.media-scrubber-disabled` + `.clip-clear-btn` (`min-width: 48px`) + player badge truncation before `" ⇄"`, and synced [docs/MOTION_SPEC.md](file:///home/ghifari/notch-linux/docs/MOTION_SPEC.md) + [designs/notch.figcraft](file:///home/ghifari/notch-linux/designs/notch.figcraft).
+
+---
+
+## 3. Remaining UX Gaps & Friction Points (Prioritized)
+
+### P1 — Medium Friction
+- *None remaining for v0.2 X11 scope (`P1 #1` resolved in Slice 4).*
+
+---
+
+### P2 — Polish & Edge Cases (Deferred / Intentional)
+
+1. **Redundant Idle Pill Clock & Single-Line Clipboard Truncation**
+   - **Observed:** When idle, the collapsed pill shows `"Notch"` + `HH:MM`; clipboard previews truncate single-line at `44` chars ([src/clipboard.rs](file:///home/ghifari/notch-linux/src/clipboard.rs#L6)) with full preview available on hover tooltip. Deferred intentionally to serve fullscreen/panel-less WM users and keep the `386×152` Clipboard card scannable.
+
+---
+
+## 4. v0.4.1 Design Direction (Single Bento HUD + Top Bar)
+
+- **Product References Applied:**
+  - **macOS menu bar + Control Center:** Status icons (Battery, Wi-Fi, Bluetooth, `1px` hairline, SNI tray) grouped at the Top Bar right edge; one detail popover at a time.
+  - **iOS Dynamic Island:** Single persistent shell morphs between compact (`224/288×34`) and expanded (`408×382` outer / `406×380` inner).
+  - **GNOME Quick Settings:** Battery, Wi-Fi, and Bluetooth each open one clean single-level popover (`popdown_all()` on collapse, fullscreen hide, `Esc` popover-first, or opening another popover); zero nested panels.
+  - **Lightweight Ambient Micro-Utility:** Expanded mode is ONE Single Bento HUD (`196×176` Media + `182×176` Pomodoro + `386×152` Clipboard) with zero detail pages; pinning uses the Top Bar `28×28` Pin toggle button (or `Super+N`), showing only a quiet `1px` amber border + active Pin icon; `org.freedesktop.Notifications` is intentionally skipped (owned by Cinnamon).
+- **Collapsed-Pill Quiet-Cluster & Tray Right-Click:** Collapsed pill defaults to clock in `34×16` and shows abnormal battery (`≤20%` discharging, clears `>25%`, or charging) / Wi-Fi (off/limited/disconnected) icon(s) only—never Bluetooth. SNI tray right-click invokes `ContextMenu(x, y)` with one-time log + `"Right-click unsupported — use app"` tooltip fallback.
+- **Wayland (`gtk4-layer-shell`) v0.3+ Spike Follow-Up:** Only proceed to runtime Wayland backend work if `wlroots` / KDE Plasma becomes a prioritized target (see [docs/WAYLAND_FEASIBILITY.md](file:///home/ghifari/notch-linux/docs/WAYLAND_FEASIBILITY.md)); GNOME Mutter lacks `zwlr-layer-shell-v1` / `zwlr-data-control-manager-v1` parity.

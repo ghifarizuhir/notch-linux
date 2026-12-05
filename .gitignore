@@ -1,3 +1,8 @@
 /target
+/dist
 **/*.rs.bk
+**/__pycache__/
 .DS_Store
+.superpowers/
+graphify-out/
+landing/
